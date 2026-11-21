@@ -1,13 +1,15 @@
 package com.csvlighthouse.auth;
 
-import com.csvlighthouse.auth.dto.*;
+import com.csvlighthouse.auth.dto.AuthResponse;
+import com.csvlighthouse.auth.dto.LoginRequest;
+import com.csvlighthouse.auth.dto.RegisterRequest;
+import com.csvlighthouse.auth.dto.UserDto;
 import com.csvlighthouse.auth.entity.AppUser;
 import com.csvlighthouse.auth.repository.AppUserRepository;
 import com.csvlighthouse.common.exceptions.ConflictException;
 import com.csvlighthouse.common.exceptions.NotFoundException;
 import com.csvlighthouse.common.exceptions.UnauthorizedException;
 import com.csvlighthouse.security.JwtService;
-import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,49 +17,50 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private final AppUserRepository repo;
+    private final AppUserRepository users;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
 
-    public AuthServiceImpl(AppUserRepository repo, PasswordEncoder encoder, JwtService jwt) {
-        this.repo = repo;
+    public AuthServiceImpl(AppUserRepository users, PasswordEncoder encoder, JwtService jwt) {
+        this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
     }
 
     @Override
     @Transactional
-    public AuthResponse register(RegisterRequest req) {
-        String email = req.email().trim().toLowerCase(Locale.ROOT);
-        if (repo.existsByEmailIgnoreCase(email)) {
-            throw new ConflictException("Email already registered");
+    public AuthResponse register(RegisterRequest request) {
+        String email = request.email().trim().toLowerCase();
+        if (users.existsByEmailIgnoreCase(email)) {
+            throw new ConflictException("Email is already registered");
         }
-        AppUser user = new AppUser();
-        user.setName(req.name().trim());
-        user.setEmail(email);
-        user.setPasswordHash(encoder.encode(req.password()));
-        user = repo.save(user);
-        return new AuthResponse(jwt.issueToken(user.getId()), toDto(user));
+        AppUser saved = users.save(new AppUser(request.name().trim(), email, encoder.encode(request.password())));
+        return toResponse(saved);
     }
 
     @Override
-    public AuthResponse login(LoginRequest req) {
-        String email = req.email().trim().toLowerCase(Locale.ROOT);
-        AppUser user = repo.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
-        if (!encoder.matches(req.password(), user.getPasswordHash())) {
-            throw new UnauthorizedException("Invalid credentials");
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        AppUser user = users.findByEmailIgnoreCase(request.email().trim())
+                .orElseThrow(() -> new UnauthorizedException("Wrong email or password"));
+        if (!encoder.matches(request.password(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Wrong email or password");
         }
-        return new AuthResponse(jwt.issueToken(user.getId()), toDto(user));
+        return toResponse(user);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UserDto me(Long userId) {
-        return repo.findById(userId).map(this::toDto)
+        return users.findById(userId).map(AuthServiceImpl::toDto)
                 .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
-    private UserDto toDto(AppUser u) {
-        return new UserDto(u.getId(), u.getName(), u.getEmail(), u.getCreatedAt());
+    private AuthResponse toResponse(AppUser user) {
+        return new AuthResponse(jwt.createToken(user.getId(), user.getEmail()), toDto(user));
+    }
+
+    static UserDto toDto(AppUser user) {
+        return new UserDto(user.getId(), user.getName(), user.getEmail());
     }
 }
