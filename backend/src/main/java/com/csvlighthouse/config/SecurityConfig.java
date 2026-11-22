@@ -27,11 +27,14 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final String allowedOrigins;
+    private final boolean metricsPublic;
 
     public SecurityConfig(JwtAuthFilter jwtAuthFilter,
-                          @Value("${app.cors.allowed-origins:http://localhost:5173}") String allowedOrigins) {
+                          @Value("${app.cors.allowed-origins:http://localhost:5173}") String allowedOrigins,
+                          @Value("${app.metrics-public:true}") boolean metricsPublic) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.allowedOrigins = allowedOrigins;
+        this.metricsPublic = metricsPublic;
     }
 
     @Bean
@@ -42,7 +45,11 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> {
                 a.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
-                a.requestMatchers("/api/auth/register", "/api/auth/login", "/actuator/health/**").permitAll();
+                a.requestMatchers("/api/auth/register", "/api/auth/login", "/actuator/health/**",
+                        "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+                if (metricsPublic) {
+                    a.requestMatchers("/actuator/prometheus").permitAll();
+                }
                 a.anyRequest().authenticated();
             })
             .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> {

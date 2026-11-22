@@ -1,0 +1,37 @@
+# Early local stack draft with pgadmin and dev overrides
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: csvlighthouse
+      POSTGRES_USER: csv
+      POSTGRES_PASSWORD: csv
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    environment:
+      PGADMIN_DEFAULT_EMAIL: dev@csvlighthouse.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+
+  backend:
+    build: ./backend
+    depends_on:
+      - postgres
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/csvlighthouse
+      DATABASE_USERNAME: csv
+      DATABASE_PASSWORD: csv
+      JWT_SECRET: local-dev-secret-change-this-before-prod-0123456
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata_dev:
