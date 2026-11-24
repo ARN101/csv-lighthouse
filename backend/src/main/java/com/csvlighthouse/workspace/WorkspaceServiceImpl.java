@@ -1,10 +1,14 @@
 package com.csvlighthouse.workspace;
 
+import com.csvlighthouse.activity.ActivityEvent;
 import com.csvlighthouse.auth.entity.AppUser;
 import com.csvlighthouse.auth.repository.AppUserRepository;
+import com.csvlighthouse.common.exceptions.BadRequestException;
 import com.csvlighthouse.common.exceptions.ForbiddenException;
 import com.csvlighthouse.common.exceptions.NotFoundException;
-import com.csvlighthouse.workspace.dto.*;
+import com.csvlighthouse.workspace.dto.MemberDto;
+import com.csvlighthouse.workspace.dto.WorkspaceDto;
+import com.csvlighthouse.workspace.dto.WorkspaceSummaryDto;
 import com.csvlighthouse.workspace.entity.MemberRole;
 import com.csvlighthouse.workspace.entity.Workspace;
 import com.csvlighthouse.workspace.entity.WorkspaceMember;
@@ -13,106 +17,126 @@ import com.csvlighthouse.workspace.repository.WorkspaceMemberRepository;
 import com.csvlighthouse.workspace.repository.WorkspaceRepository;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class WorkspaceServiceImpl implements WorkspaceService {
 
-    private final WorkspaceRepository workspaceRepo;
-    private final WorkspaceMemberRepository memberRepo;
-    private final AppUserRepository userRepo;
-    private final SecureRandom random = new SecureRandom();
+    private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
-    public WorkspaceServiceImpl(WorkspaceRepository workspaceRepo,
-                                WorkspaceMemberRepository memberRepo,
-                                AppUserRepository userRepo) {
-        this.workspaceRepo = workspaceRepo;
-        this.memberRepo = memberRepo;
-        this.userRepo = userRepo;
+    private final WorkspaceRepository workspaces;
+    private final WorkspaceMemberRepository members;
+    private final AppUserRepository users;
+    private final MembershipGuard guard;
+    private final ApplicationEventPublisher events;
+
+    public WorkspaceServiceImpl(WorkspaceRepository workspaces, WorkspaceMemberRepository members,
+                                AppUserRepository users, MembershipGuard guard, ApplicationEventPublisher events) {
+        this.workspaces = workspaces;
+        this.members = members;
+        this.users = users;
+        this.guard = guard;
+        this.events = events;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<WorkspaceSummaryDto> listForUser(Long userId) {
-        return memberRepo.findAllByIdUserId(userId).stream()
-                .map(m -> {
-                    Workspace w = workspaceRepo.findById(m.getId().getWorkspaceId()).orElseThrow();
-                    return new WorkspaceSummaryDto(w.getId(), w.getName(), m.getRole(), 1, w.getCreatedAt());
-                })
-                .toList();
+    public List<WorkspaceSummaryDto> list(Long userId) {
+        return workspaces.findAllForUser(userId).stream().map(w -> new WorkspaceSummaryDto(
+                w.getId(), w.getName(), roleOf(w.getId(), userId),
+                members.countByIdWorkspaceId(w.getId()), w.getCreatedAt())).toList();
     }
 
     @Override
     @Transactional
-    public WorkspaceDto create(Long userId, CreateWorkspaceRequest request) {
-        AppUser user = userRepo.findById(userId).orElseThrow(() -> new NotFoundException("User not found"));
-        Workspace w = new Workspace();
-        w.setName(request.name().trim());
-        w.setInviteCode(genCode());
-        w = workspaceRepo.save(w);
-        WorkspaceMember member = new WorkspaceMember(new WorkspaceMemberId(w.getId(), user.getId()), MemberRole.OWNER);
-        memberRepo.save(member);
-        return new WorkspaceDto(w.getId(), w.getName(), w.getInviteCode(), MemberRole.OWNER,
-                List.of(new MemberDto(user.getId(), user.getName(), user.getEmail(), MemberRole.OWNER, member.getJoinedAt())),
-                w.getCreatedAt());
+    public WorkspaceDto create(Long userId, String name) {
+        Workspace ws = workspaces.save(new Workspace(name.trim(), newInviteCode(), userId));
+        members.save(new WorkspaceMember(ws.getId(), userId, MemberRole.OWNER));
+        return toDto(ws, userId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public WorkspaceDto get(Long workspaceId, Long userId) {
-        WorkspaceMember me = memberRepo.findById(new WorkspaceMemberId(workspaceId, userId))
-                .orElseThrow(() -> new ForbiddenException("Not a workspace member"));
-        Workspace w = workspaceRepo.findById(workspaceId).orElseThrow(() -> new NotFoundException("Workspace not found"));
-        List<MemberDto> members = memberRepo.findAllByIdWorkspaceId(workspaceId).stream()
-                .map(m -> {
-                    AppUser u = userRepo.findById(m.getId().getUserId()).orElseThrow();
-                    return new MemberDto(u.getId(), u.getName(), u.getEmail(), m.getRole(), m.getJoinedAt());
-                }).toList();
-        return new WorkspaceDto(w.getId(), w.getName(), w.getInviteCode(), me.getRole(), members, w.getCreatedAt());
+        guard.requireMember(workspaceId, userId);
+        Workspace ws = workspaces.findById(workspaceId).orElseThrow(() -> new NotFoundException("Workspace not found"));
+        return toDto(ws, userId);
     }
 
     @Override
     @Transactional
-    public WorkspaceSummaryDto join(Long userId, JoinRequest request) {
-        Workspace w = workspaceRepo.findByInviteCode(request.inviteCode().trim().toUpperCase())
+    public WorkspaceDto join(Long userId, String inviteCode) {
+        Workspace ws = workspaces.findByInviteCode(inviteCode.trim().toUpperCase())
                 .orElseThrow(() -> new NotFoundException("Invalid invite code"));
-        WorkspaceMemberId id = new WorkspaceMemberId(w.getId(), userId);
-        if (!memberRepo.existsById(id)) {
-            memberRepo.save(new WorkspaceMember(id, MemberRole.MEMBER));
+        if (!members.existsById(new WorkspaceMemberId(ws.getId(), userId))) {
+            members.save(new WorkspaceMember(ws.getId(), userId, MemberRole.MEMBER));
+            events.publishEvent(ActivityEvent.builder().workspaceId(ws.getId()).userId(userId)
+                    .action("MEMBER_JOINED").details("Joined the workspace").build());
         }
-        return new WorkspaceSummaryDto(w.getId(), w.getName(), MemberRole.MEMBER, 1, w.getCreatedAt());
+        return toDto(ws, userId);
     }
 
     @Override
     @Transactional
-    public String regenerateInviteCode(Long workspaceId, Long userId) {
-        WorkspaceMember me = memberRepo.findById(new WorkspaceMemberId(workspaceId, userId))
-                .orElseThrow(() -> new ForbiddenException("Not a workspace member"));
-        if (me.getRole() != MemberRole.OWNER) {
-            throw new ForbiddenException("Only owner can rotate invite code");
-        }
-        Workspace w = workspaceRepo.findById(workspaceId).orElseThrow();
-        w.setInviteCode(genCode());
-        workspaceRepo.save(w);
-        return w.getInviteCode();
+    public WorkspaceDto regenerateInviteCode(Long workspaceId, Long userId) {
+        guard.requireOwner(workspaceId, userId);
+        Workspace ws = workspaces.findById(workspaceId).orElseThrow(() -> new NotFoundException("Workspace not found"));
+        ws.setInviteCode(newInviteCode());
+        return toDto(workspaces.save(ws), userId);
     }
 
     @Override
     @Transactional
-    public void removeMember(Long workspaceId, Long actingUserId, Long targetUserId) {
-        WorkspaceMember me = memberRepo.findById(new WorkspaceMemberId(workspaceId, actingUserId))
-                .orElseThrow(() -> new ForbiddenException("Not a workspace member"));
-        if (me.getRole() != MemberRole.OWNER) {
-            throw new ForbiddenException("Only owner can remove members");
+    public void removeMember(Long workspaceId, Long targetUserId, Long callerId) {
+        guard.requireMember(workspaceId, callerId);
+        WorkspaceMemberId targetId = new WorkspaceMemberId(workspaceId, targetUserId);
+        WorkspaceMember target = members.findById(targetId).orElseThrow(() -> new NotFoundException("Member not found"));
+        if (target.getRole() == MemberRole.OWNER) {
+            throw new BadRequestException("The owner cannot be removed or leave the workspace");
         }
-        memberRepo.deleteById(new WorkspaceMemberId(workspaceId, targetUserId));
+        boolean leaving = targetUserId.equals(callerId);
+        if (!leaving && !guard.isOwner(workspaceId, callerId)) {
+            throw new ForbiddenException("Only the owner can remove other members");
+        }
+        members.delete(target);
+        events.publishEvent(ActivityEvent.builder().workspaceId(workspaceId).userId(callerId)
+                .action(leaving ? "MEMBER_LEFT" : "MEMBER_REMOVED").details(leaving ? "Left the workspace" : "Removed a member").build());
     }
 
-    private String genCode() {
-        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        StringBuilder sb = new StringBuilder(8);
-        for (int i = 0; i < 8; i++) sb.append(chars.charAt(random.nextInt(chars.length())));
-        return sb.toString();
+    private String roleOf(Long workspaceId, Long userId) {
+        return members.findById(new WorkspaceMemberId(workspaceId, userId))
+                .map(m -> m.getRole().name()).orElse("MEMBER");
+    }
+
+    private WorkspaceDto toDto(Workspace ws, Long userId) {
+        List<WorkspaceMember> list = members.findByIdWorkspaceId(ws.getId());
+        Map<Long, AppUser> byId = users.findAllById(list.stream().map(m -> m.getId().getUserId()).toList())
+                .stream().collect(Collectors.toMap(AppUser::getId, Function.identity()));
+        List<MemberDto> dtos = list.stream().map(m -> {
+            AppUser u = byId.get(m.getId().getUserId());
+            return new MemberDto(m.getId().getUserId(), u == null ? "Unknown" : u.getName(),
+                    u == null ? "" : u.getEmail(), m.getRole().name(), m.getJoinedAt());
+        }).toList();
+        String role = list.stream().filter(m -> m.getId().getUserId().equals(userId))
+                .map(m -> m.getRole().name()).findFirst().orElse("MEMBER");
+        return new WorkspaceDto(ws.getId(), ws.getName(), ws.getInviteCode(), role, ws.getOwnerId(), dtos);
+    }
+
+    private String newInviteCode() {
+        String code;
+        do {
+            StringBuilder sb = new StringBuilder(8);
+            for (int i = 0; i < 8; i++) {
+                sb.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+            }
+            code = sb.toString();
+        } while (workspaces.existsByInviteCode(code));
+        return code;
     }
 }
