@@ -11,7 +11,7 @@ import * as workspacesPage from './pages/workspaces.js';
 import * as workspacePage from './pages/workspace-detail.js';
 import * as editorPage from './pages/file-editor.js';
 
-// client hash routes
+// tiny hash router: pattern -> page module
 const routes = [
   { pattern: /^\/login$/, page: authPage, params: () => ({ mode: 'login' }), public: true },
   { pattern: /^\/register$/, page: authPage, params: () => ({ mode: 'register' }), public: true },
@@ -30,7 +30,7 @@ function renderTopbar() {
     <a class="brand" href="#/workspaces"><span class="logo">${icon('logo', '14px')}</span> CSV Lighthouse</a>
     <span class="spacer"></span>
     ${user ? `<span class="who">${escapeHtml(user.name)}</span>` : ''}
-    <button class="btn ghost icon-only" id="theme-btn">${icon(dark ? 'sun' : 'moon')}</button>
+    <button class="btn ghost icon-only" id="theme-btn" aria-label="Switch to ${dark ? 'light' : 'dark'} theme">${icon(dark ? 'sun' : 'moon')}</button>
     ${user ? `<button class="btn ghost" id="logout-btn">${icon('logout')} Log out</button>` : ''}`;
   document.getElementById('theme-btn').onclick = () => {
     setTheme(dark ? 'light' : 'dark');
@@ -67,6 +67,7 @@ async function route() {
   renderTopbar();
   main.innerHTML = '';
   cleanup = (await match.r.page.render(main, match.r.params(match.m))) || null;
+  main.focus({ preventScroll: true });
 }
 
 initTheme();
