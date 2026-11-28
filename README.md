@@ -1,24 +1,24 @@
 # CSV Lighthouse Team Edition
 
-A web app for teams to review and clean CSV lead lists together without overwriting each other's edits.
+A small web app where a team works on lead lists (CSV files) together.
+Users register, create a workspace, invite teammates with a code, upload a CSV, and everyone edits the **same file on the server**: tag leads (Hot / Follow-up / Disqualified), mark links visited, batch-open links, clean data (duplicates, tracking links, domains, find & replace) and export. Changes by one member show up for the others within 5 seconds.
 
-## Stack
-- Backend: Spring Boot 3 (Java 21), Spring Data JPA, Flyway, PostgreSQL
-- Frontend: Vite + vanilla JS
-- Monitoring: Prometheus + Grafana
+| | Link |
+|---|---|
+| Live app (Netlify) | _add your URL here_ |
+| API (Render) | _add your URL here_ , docs at `/swagger-ui.html` |
+| Grafana (local) | http://localhost:3000 |
 
-## Local setup
-1. Copy `.env.example` to `.env`
-2. Start database and backend with `docker compose up --build`
-3. Start frontend:
+## Run it locally
+
+Frontend (in another terminal):
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm run dev
 ```
 
-## Planned endpoints
-- `/api/auth/register`
-- `/api/auth/login`
-- `/api/workspaces`
-- `/api/files/{id}/rows`
+## Hotkeys
+- `1` Hot, `2` Follow-up, `3` Disqualified, `0` clear
+- `V` visited, `O` open link, `D` drawer, `Enter` edit
