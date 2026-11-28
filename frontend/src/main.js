@@ -9,12 +9,15 @@ import { escapeHtml } from './utils/format.js';
 import * as authPage from './pages/auth.js';
 import * as workspacesPage from './pages/workspaces.js';
 import * as workspacePage from './pages/workspace-detail.js';
+import * as editorPage from './pages/file-editor.js';
 
+// client hash routes
 const routes = [
   { pattern: /^\/login$/, page: authPage, params: () => ({ mode: 'login' }), public: true },
   { pattern: /^\/register$/, page: authPage, params: () => ({ mode: 'register' }), public: true },
   { pattern: /^\/workspaces$/, page: workspacesPage, params: () => ({}) },
   { pattern: /^\/workspaces\/(\d+)$/, page: workspacePage, params: (m) => ({ id: Number(m[1]) }) },
+  { pattern: /^\/files\/(\d+)$/, page: editorPage, params: (m) => ({ id: Number(m[1]) }) },
 ];
 
 const main = document.getElementById('main');
