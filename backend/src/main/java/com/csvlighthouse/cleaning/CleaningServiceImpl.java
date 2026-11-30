@@ -1,117 +1,156 @@
 package com.csvlighthouse.cleaning;
 
-import com.csvlighthouse.cleaning.dto.*;
-import com.csvlighthouse.common.exceptions.NotFoundException;
+import com.csvlighthouse.activity.ActivityEvent;
+import com.csvlighthouse.cleaning.dto.CleanResultDto;
+import com.csvlighthouse.cleaning.dto.DuplicateGroupDto;
+import com.csvlighthouse.cleaning.dto.DuplicateScanDto;
+import com.csvlighthouse.cleaning.dto.ExtractDomainRequest;
+import com.csvlighthouse.cleaning.dto.FindReplaceRequest;
+import com.csvlighthouse.common.AppMetrics;
+import com.csvlighthouse.common.exceptions.BadRequestException;
 import com.csvlighthouse.file.entity.CsvFile;
 import com.csvlighthouse.file.repository.CsvFileRepository;
 import com.csvlighthouse.lead.entity.LeadRow;
 import com.csvlighthouse.lead.repository.LeadRowRepository;
 import com.csvlighthouse.workspace.MembershipGuard;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CleaningServiceImpl implements CleaningService {
 
-    private final CsvFileRepository fileRepo;
-    private final LeadRowRepository rowRepo;
+    private final LeadRowRepository rows;
+    private final CsvFileRepository files;
     private final MembershipGuard guard;
+    private final DuplicateStrategyFactory factory;
+    private final ApplicationEventPublisher events;
+    private final AppMetrics metrics;
 
-    public CleaningServiceImpl(CsvFileRepository fileRepo, LeadRowRepository rowRepo, MembershipGuard guard) {
-        this.fileRepo = fileRepo;
-        this.rowRepo = rowRepo;
+    public CleaningServiceImpl(LeadRowRepository rows, CsvFileRepository files, MembershipGuard guard,
+                               DuplicateStrategyFactory factory, ApplicationEventPublisher events, AppMetrics metrics) {
+        this.rows = rows;
+        this.files = files;
         this.guard = guard;
+        this.factory = factory;
+        this.events = events;
+        this.metrics = metrics;
     }
 
     @Override
-    public DuplicateScanDto scanDuplicates(Long fileId, Long userId, DuplicateKey by) {
-        CsvFile f = fileRepo.findById(fileId).orElseThrow(() -> new NotFoundException("File not found"));
-        guard.requireMember(f.getWorkspaceId(), userId);
-        List<LeadRow> rows = rowRepo.findAllByFileIdAndDeletedFalseOrderByPositionAscIdAsc(fileId);
-        // inline switch before Strategy/Factory refactor
-        Map<String, List<Long>> groups = new LinkedHashMap<>();
-        for (LeadRow r : rows) {
-            String key = null;
-            if (by == DuplicateKey.EMAIL) {
-                for (var e : r.getData().entrySet()) {
-                    if (e.getKey().toLowerCase().contains("email") && e.getValue() != null && !e.getValue().isBlank()) {
-                        key = e.getValue().trim().toLowerCase();
-                        break;
-                    }
-                }
-            } else if (by == DuplicateKey.COMPANY) {
-                for (var e : r.getData().entrySet()) {
-                    if (e.getKey().toLowerCase().contains("company") && e.getValue() != null && !e.getValue().isBlank()) {
-                        key = e.getValue().trim().toLowerCase();
-                        break;
-                    }
-                }
-            } else {
-                for (var e : r.getData().entrySet()) {
-                    if (e.getKey().toLowerCase().contains("web") || e.getKey().toLowerCase().contains("url")) {
-                        key = UrlUtils.extractDomain(e.getValue());
-                        break;
-                    }
-                }
-            }
-            if (key != null && !key.isBlank()) {
-                groups.computeIfAbsent(key, k -> new ArrayList<>()).add(r.getId());
+    @Transactional(readOnly = true)
+    public DuplicateScanDto scanDuplicates(Long fileId, Long userId, DuplicateKey key) {
+        CsvFile file = guard.requireFileAccess(fileId, userId);
+        Map<String, List<LeadRow>> groups = groupByKey(file, key);
+        List<DuplicateGroupDto> dtos = new ArrayList<>();
+        int removable = 0;
+        for (Map.Entry<String, List<LeadRow>> e : groups.entrySet()) {
+            if (e.getValue().size() > 1) {
+                dtos.add(new DuplicateGroupDto(e.getKey(), e.getValue().stream().map(LeadRow::getId).toList()));
+                removable += e.getValue().size() - 1;
             }
         }
-        List<DuplicateGroupDto> dupes = groups.entrySet().stream()
-                .filter(e -> e.getValue().size() > 1)
-                .map(e -> new DuplicateGroupDto(e.getKey(), e.getValue().get(0), e.getValue().subList(1, e.getValue().size())))
-                .toList();
-        int extra = dupes.stream().mapToInt(d -> d.duplicateIds().size()).sum();
-        return new DuplicateScanDto(dupes.size(), extra, dupes);
+        return new DuplicateScanDto(dtos, removable);
     }
 
     @Override
     @Transactional
-    public CleanResultDto purgeDuplicates(Long fileId, Long userId, DuplicateKey by) {
-        DuplicateScanDto scan = scanDuplicates(fileId, userId, by);
-        int deleted = 0;
-        for (DuplicateGroupDto g : scan.groups()) {
-            for (Long id : g.duplicateIds()) {
-                rowRepo.findById(id).ifPresent(r -> { r.setDeleted(true); rowRepo.save(r); });
-                deleted++;
-            }
+    public CleanResultDto purgeDuplicates(Long fileId, Long userId, DuplicateKey key) {
+        CsvFile file = guard.requireFileAccess(fileId, userId);
+        List<LeadRow> toDelete = new ArrayList<>();
+        for (List<LeadRow> group : groupByKey(file, key).values()) {
+            toDelete.addAll(group.subList(1, group.size()));   // keep the first occurrence
         }
-        return new CleanResultDto(deleted);
+        toDelete.forEach(r -> {
+            r.setDeleted(true);
+            r.touch(userId);
+        });
+        rows.saveAll(toDelete);
+        file.setRowCount(Math.max(0, file.getRowCount() - toDelete.size()));
+        file.touch();
+        files.save(file);
+        finish(file, userId, "DUPLICATES_PURGED", "duplicates", file.getFileName() + ": removed " + toDelete.size()
+                + " duplicates by " + key.name().toLowerCase());
+        return new CleanResultDto(toDelete.size());
     }
 
     @Override
     @Transactional
     public CleanResultDto stripTracking(Long fileId, Long userId) {
-        CsvFile f = fileRepo.findById(fileId).orElseThrow(() -> new NotFoundException("File not found"));
-        guard.requireMember(f.getWorkspaceId(), userId);
-        int changed = 0;
-        for (LeadRow r : rowRepo.findAllByFileIdAndDeletedFalseOrderByPositionAscIdAsc(fileId)) {
-            boolean dirty = false;
-            Map<String, String> copy = new LinkedHashMap<>(r.getData());
-            for (var e : copy.entrySet()) {
-                if (e.getValue() != null && e.getValue().contains("utm_")) {
-                    e.setValue(UrlUtils.stripTrackingParams(e.getValue()));
-                    dirty = true;
-                }
-            }
-            if (dirty) {
-                r.setData(copy);
-                rowRepo.save(r);
-                changed++;
-            }
-        }
+        CsvFile file = guard.requireFileAccess(fileId, userId);
+        int changed = applyToAll(file, userId, new StripTrackingParamsTransformer());
+        finish(file, userId, "TRACKING_STRIPPED", "strip_tracking", file.getFileName() + ": cleaned " + changed + " rows");
         return new CleanResultDto(changed);
     }
 
     @Override
+    @Transactional
     public CleanResultDto extractDomain(Long fileId, Long userId, ExtractDomainRequest request) {
-        return new CleanResultDto(0);
+        CsvFile file = guard.requireFileAccess(fileId, userId);
+        if (!file.getColumns().contains(request.sourceColumn())) {
+            throw new BadRequestException("Source column not found");
+        }
+        String target = request.targetColumn() == null || request.targetColumn().isBlank()
+                ? "Clean Domain" : request.targetColumn().trim();
+        if (!file.getColumns().contains(target)) {
+            List<String> columns = new ArrayList<>(file.getColumns());
+            columns.add(target);
+            file.setColumns(columns);
+        }
+        int changed = applyToAll(file, userId, new ExtractDomainTransformer(request.sourceColumn(), target));
+        finish(file, userId, "DOMAIN_EXTRACTED", "extract_domain", file.getFileName() + ": filled \"" + target + "\" for " + changed + " rows");
+        return new CleanResultDto(changed);
     }
 
     @Override
+    @Transactional
     public CleanResultDto findReplace(Long fileId, Long userId, FindReplaceRequest request) {
-        return new CleanResultDto(0);
+        CsvFile file = guard.requireFileAccess(fileId, userId);
+        if (request.column() != null && !file.getColumns().contains(request.column())) {
+            throw new BadRequestException("Column not found");
+        }
+        int changed = applyToAll(file, userId, new FindReplaceTransformer(
+                request.find(), request.replace(), request.column(), request.caseSensitive()));
+        finish(file, userId, "FIND_REPLACE", "find_replace", file.getFileName() + ": replaced text in " + changed + " rows");
+        return new CleanResultDto(changed);
+    }
+
+    /** Runs one transformer over every live row; changed rows are touched so other members' pollers pick them up. */
+    private int applyToAll(CsvFile file, Long userId, RowTransformer transformer) {
+        List<LeadRow> changedRows = new ArrayList<>();
+        for (LeadRow row : rows.findByFileIdAndDeletedFalseOrderByPositionAsc(file.getId())) {
+            Map<String, String> copy = new LinkedHashMap<>(row.getData());
+            if (transformer.apply(copy, file.getColumns())) {
+                row.setData(copy);
+                row.touch(userId);
+                changedRows.add(row);
+            }
+        }
+        rows.saveAll(changedRows);
+        return changedRows.size();
+    }
+
+    private Map<String, List<LeadRow>> groupByKey(CsvFile file, DuplicateKey key) {
+        DuplicateKeyStrategy strategy = factory.of(key);
+        Map<String, List<LeadRow>> groups = new LinkedHashMap<>();
+        for (LeadRow row : rows.findByFileIdAndDeletedFalseOrderByPositionAsc(file.getId())) {
+            String k = strategy.keyOf(row.getData(), file.getColumns());
+            if (k != null) {
+                groups.computeIfAbsent(k, x -> new ArrayList<>()).add(row);
+            }
+        }
+        return groups;
+    }
+
+    private void finish(CsvFile file, Long userId, String action, String metric, String details) {
+        file.touch();
+        files.save(file);
+        metrics.cleanup(metric);
+        events.publishEvent(ActivityEvent.builder().workspaceId(file.getWorkspaceId()).fileId(file.getId())
+                .userId(userId).action(action).details(details).build());
     }
 }
