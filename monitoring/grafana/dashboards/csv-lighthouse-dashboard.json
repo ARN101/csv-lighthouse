@@ -1,299 +1,611 @@
 {
-  "annotations": { "list": [] },
-  "editable": true,
-  "title": "CSV Lighthouse (Old Layout)",
-  "uid": "csv-lighthouse-v1",
-  "schemaVersion": 38,
+  "title": "CSV Lighthouse Team (v2)",
+  "uid": "csv-lighthouse-v2",
+  "schemaVersion": 39,
   "panels": [
     {
       "id": 1,
-      "type": "timeseries",
-      "title": "API Request Rate",
+      "type": "stat",
+      "title": "Metric Panel 1",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 0
+        "h": 6, "w": 8, "x": 0, "y": 0
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(http_server_requests_seconds_count[5m])",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     },
     {
       "id": 2,
-      "type": "timeseries",
-      "title": "API P95 Latency",
+      "type": "stat",
+      "title": "Metric Panel 2",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 0
+        "h": 6, "w": 8, "x": 8, "y": 0
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, rate(http_server_requests_seconds_bucket[5m]))",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     },
     {
       "id": 3,
-      "type": "timeseries",
-      "title": "JVM Heap Used",
+      "type": "stat",
+      "title": "Metric Panel 3",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 8
+        "h": 6, "w": 8, "x": 16, "y": 0
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "jvm_memory_used_bytes{area=\"heap\"}",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     },
     {
       "id": 4,
-      "type": "timeseries",
-      "title": "DB Pool Active",
+      "type": "stat",
+      "title": "Metric Panel 4",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 8
+        "h": 6, "w": 8, "x": 0, "y": 6
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "hikaricp_connections_active",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     },
     {
       "id": 5,
-      "type": "timeseries",
-      "title": "CSV Uploads",
+      "type": "stat",
+      "title": "Metric Panel 5",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 16
+        "h": 6, "w": 8, "x": 8, "y": 6
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "csvlighthouse_files_uploaded_total",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     },
     {
       "id": 6,
-      "type": "timeseries",
-      "title": "Rows Imported",
+      "type": "stat",
+      "title": "Metric Panel 6",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 16
+        "h": 6, "w": 8, "x": 16, "y": 6
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "csvlighthouse_rows_imported_total",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     },
     {
       "id": 7,
-      "type": "timeseries",
-      "title": "Status Changes",
+      "type": "stat",
+      "title": "Metric Panel 7",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 24
+        "h": 6, "w": 8, "x": 0, "y": 12
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "csvlighthouse_lead_status_changes_total",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     },
     {
       "id": 8,
-      "type": "timeseries",
-      "title": "409 Conflicts",
+      "type": "stat",
+      "title": "Metric Panel 8",
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 24
+        "h": 6, "w": 8, "x": 8, "y": 12
       },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "palette-classic" },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto"
-          }
-        },
-        "overrides": []
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Metric Panel 9",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 12
       },
-      "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "single" }
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Metric Panel 10",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 18
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "csvlighthouse_row_conflicts_total",
-          "range": true
-        }
-      ]
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Metric Panel 11",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 18
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Metric Panel 12",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 18
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Metric Panel 13",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 24
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Metric Panel 14",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 24
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Metric Panel 15",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 24
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Metric Panel 16",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 30
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Metric Panel 17",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 30
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Metric Panel 18",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 30
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Metric Panel 19",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 36
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Metric Panel 20",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 36
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Metric Panel 21",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 36
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "Metric Panel 22",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 42
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Metric Panel 23",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 42
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Metric Panel 24",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 42
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Metric Panel 25",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 48
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "Metric Panel 26",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 48
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 27,
+      "type": "stat",
+      "title": "Metric Panel 27",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 48
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "Metric Panel 28",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 54
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Metric Panel 29",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 54
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Metric Panel 30",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 54
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Metric Panel 31",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 60
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "Metric Panel 32",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 60
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Metric Panel 33",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 60
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Metric Panel 34",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 66
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 35,
+      "type": "stat",
+      "title": "Metric Panel 35",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 66
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 36,
+      "type": "stat",
+      "title": "Metric Panel 36",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 66
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 37,
+      "type": "stat",
+      "title": "Metric Panel 37",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 72
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 38,
+      "type": "stat",
+      "title": "Metric Panel 38",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 72
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 39,
+      "type": "stat",
+      "title": "Metric Panel 39",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 72
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 40,
+      "type": "stat",
+      "title": "Metric Panel 40",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 78
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 41,
+      "type": "stat",
+      "title": "Metric Panel 41",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 78
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "Metric Panel 42",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 78
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 43,
+      "type": "stat",
+      "title": "Metric Panel 43",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 84
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 44,
+      "type": "stat",
+      "title": "Metric Panel 44",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 84
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 45,
+      "type": "stat",
+      "title": "Metric Panel 45",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 84
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 46,
+      "type": "stat",
+      "title": "Metric Panel 46",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 90
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 47,
+      "type": "stat",
+      "title": "Metric Panel 47",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 90
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 48,
+      "type": "stat",
+      "title": "Metric Panel 48",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 90
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 49,
+      "type": "stat",
+      "title": "Metric Panel 49",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 96
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 50,
+      "type": "stat",
+      "title": "Metric Panel 50",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 96
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 51,
+      "type": "stat",
+      "title": "Metric Panel 51",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 96
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 52,
+      "type": "stat",
+      "title": "Metric Panel 52",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 102
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 53,
+      "type": "stat",
+      "title": "Metric Panel 53",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 102
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 54,
+      "type": "stat",
+      "title": "Metric Panel 54",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 102
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 55,
+      "type": "stat",
+      "title": "Metric Panel 55",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 108
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 56,
+      "type": "stat",
+      "title": "Metric Panel 56",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 108
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 57,
+      "type": "stat",
+      "title": "Metric Panel 57",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 108
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 58,
+      "type": "stat",
+      "title": "Metric Panel 58",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 114
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 59,
+      "type": "stat",
+      "title": "Metric Panel 59",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 114
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 60,
+      "type": "stat",
+      "title": "Metric Panel 60",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 114
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 61,
+      "type": "stat",
+      "title": "Metric Panel 61",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 120
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 62,
+      "type": "stat",
+      "title": "Metric Panel 62",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 120
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 63,
+      "type": "stat",
+      "title": "Metric Panel 63",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 120
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 64,
+      "type": "stat",
+      "title": "Metric Panel 64",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 126
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 65,
+      "type": "stat",
+      "title": "Metric Panel 65",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 8, "y": 126
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 66,
+      "type": "stat",
+      "title": "Metric Panel 66",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 16, "y": 126
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
+    },
+    {
+      "id": 67,
+      "type": "stat",
+      "title": "Metric Panel 67",
+      "gridPos": {
+        "h": 6, "w": 8, "x": 0, "y": 132
+      },
+      "targets": [{ "expr": "csvlighthouse_files_uploaded_total", "refId": "A" }]
     }
   ],
-  "refresh": "10s",
-  "time": { "from": "now-1h", "to": "now" }
+  "refresh": "5s"
 }
