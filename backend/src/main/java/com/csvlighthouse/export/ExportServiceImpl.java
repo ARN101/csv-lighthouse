@@ -1,45 +1,69 @@
 package com.csvlighthouse.export;
 
-import com.csvlighthouse.common.exceptions.NotFoundException;
+import com.csvlighthouse.common.exceptions.BadRequestException;
+import com.csvlighthouse.csv.CsvWriter;
 import com.csvlighthouse.file.entity.CsvFile;
-import com.csvlighthouse.file.repository.CsvFileRepository;
 import com.csvlighthouse.lead.entity.LeadRow;
 import com.csvlighthouse.lead.repository.LeadRowRepository;
 import com.csvlighthouse.workspace.MembershipGuard;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ExportServiceImpl implements ExportService {
 
-    private final CsvFileRepository fileRepo;
-    private final LeadRowRepository rowRepo;
+    private final LeadRowRepository rows;
+    private final CsvWriter writer;
     private final MembershipGuard guard;
 
-    public ExportServiceImpl(CsvFileRepository fileRepo, LeadRowRepository rowRepo, MembershipGuard guard) {
-        this.fileRepo = fileRepo;
-        this.rowRepo = rowRepo;
+    public ExportServiceImpl(LeadRowRepository rows, CsvWriter writer, MembershipGuard guard) {
+        this.rows = rows;
+        this.writer = writer;
         this.guard = guard;
     }
 
     @Override
-    public ExportResult export(Long fileId, Long userId, ExportMode mode, Set<Long> selectedIds, String search) {
-        CsvFile f = fileRepo.findById(fileId).orElseThrow(() -> new NotFoundException("File not found"));
-        guard.requireMember(f.getWorkspaceId(), userId);
-        List<LeadRow> rows = rowRepo.findAllByFileIdAndDeletedFalseOrderByPositionAscIdAsc(fileId);
-        StringBuilder sb = new StringBuilder();
-        sb.append(String.join(",", f.getColumns())).append("\n");
-        for (LeadRow r : rows) {
-            if (mode == ExportMode.UNVISITED && r.isVisited()) continue;
-            if (mode == ExportMode.SELECTED && !selectedIds.contains(r.getId())) continue;
-            String line = f.getColumns().stream()
-                    .map(c -> "\"" + r.getData().getOrDefault(c, "").replace("\"", "\"\"") + "\"")
-                    .collect(Collectors.joining(","));
-            sb.append(line).append("\n");
+    @Transactional(readOnly = true)
+    public ExportResult export(Long fileId, Long userId, ExportMode mode, Set<Long> ids, String query) {
+        CsvFile file = guard.requireFileAccess(fileId, userId);
+        RowFilter filter = filterFor(mode, ids, query);
+
+        List<String> header = new ArrayList<>(file.getColumns());
+        header.add("Lead Status");
+        header.add("Visited");
+
+        List<List<String>> out = new ArrayList<>();
+        for (LeadRow row : rows.findByFileIdAndDeletedFalseOrderByPositionAsc(fileId)) {
+            if (!filter.accepts(row)) {
+                continue;
+            }
+            List<String> cells = new ArrayList<>();
+            for (String c : file.getColumns()) {
+                cells.add(row.getData().getOrDefault(c, ""));
+            }
+            cells.add(row.getStatus() == null ? "" : row.getStatus().name());
+            cells.add(row.isVisited() ? "Yes" : "No");
+            out.add(cells);
         }
-        return new ExportResult(f.getFileName(), sb.toString().getBytes(StandardCharsets.UTF_8));
+        String base = file.getFileName().replaceAll("(?i)\\.csv$", "");
+        return new ExportResult(base + "-" + mode.name().toLowerCase() + ".csv", writer.write(header, out));
+    }
+
+    /** Picks the Strategy for the requested mode. */
+    private RowFilter filterFor(ExportMode mode, Set<Long> ids, String query) {
+        return switch (mode) {
+            case ALL -> new AllRowsFilter();
+            case UNVISITED -> new UnvisitedFilter();
+            case SELECTED -> {
+                if (ids == null || ids.isEmpty()) {
+                    throw new BadRequestException("ids are required for SELECTED export");
+                }
+                yield new SelectedFilter(ids);
+            }
+            case FILTERED -> new SearchFilter(query);
+        };
     }
 }
