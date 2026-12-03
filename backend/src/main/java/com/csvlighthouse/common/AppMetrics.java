@@ -27,6 +27,14 @@ public class AppMetrics {
         registry.counter("csvlighthouse_lead_status_changes_total", "status", status).increment(count);
     }
 
+    public void cleanup(String type) {
+        registry.counter("csvlighthouse_cleanup_operations_total", "type", type).increment();
+    }
+
+    public void rowConflict() {
+        registry.counter("csvlighthouse_row_conflicts_total").increment();
+    }
+
     public void activity(String action) {
         registry.counter("csvlighthouse_activity_events_total", "action", action).increment();
     }
