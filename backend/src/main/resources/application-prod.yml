@@ -2,3 +2,5 @@
 app:
   metrics-public: false   # /actuator/prometheus needs a JWT in production, so it is effectively local-only
 logging:
+  level:
+    root: INFO
