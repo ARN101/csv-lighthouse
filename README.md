@@ -111,6 +111,28 @@ Errors always look like `{ "status", "error", "message", "path", "timestamp" }` 
 
 BCrypt passwords, JWT (HS256, 24 h) from `JWT_SECRET`, CORS limited to the Netlify URL and `localhost:5173`, membership check on every workspace / file / row request (non-members get 403), validation on every request body, upload limits, formula-injection guard on export, all cell values HTML-escaped in the browser, external links use `rel="noopener noreferrer"`. No secrets in the repo: use `.env` (see `.env.example`).
 
+## Tests
+
+Run the full suites (GitHub Actions runs both on every PR along with a Docker build and commitlint check):
+
+- **Backend** (requires JDK 21 and Docker for Testcontainers PostgreSQL):
+
+  ```bash
+  cd backend
+  mvn -B verify
+  ```
+
+  Includes unit tests (cleaning, duplicate strategies, CSV parsing/export, auth/JWT, services, metrics), `@WebMvcTest` controller slice tests (`AuthControllerTest`, `WorkspaceControllerTest`, `FileAndRowControllerTest`), and PostgreSQL integration tests (`LeadRowRepositoryTest` and end-to-end `FullFlowIntegrationTest`). `mvn verify` also enforces the JaCoCo 70% minimum line coverage check.
+
+- **Frontend** (Vitest + production bundle check):
+
+  ```bash
+  cd frontend
+  npm ci
+  npm test
+  npm run build
+  ```
+
 ## Deploy and project rules
 
 Step by step for Render, Neon, Netlify, GitHub branch protection and the Projects board: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
