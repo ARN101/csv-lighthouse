@@ -1,5 +1,6 @@
 import { openModal, toast } from '../ui/dom.js';
 import { escapeHtml } from '../utils/format.js';
+import { openUrlsInTabs } from '../utils/openLinks.js';
 import { isUrlString, normalizeUrl } from '../utils/url.js';
 
 /** Batch link opener: opens the next N links of a column in new tabs and marks those leads as visited. */
@@ -39,14 +40,58 @@ export function openBatchOpener(store) {
       toast('No links to open', 'warn');
       return;
     }
-    let opened = 0;
-    for (const row of targets) {
-      const w = window.open(normalizeUrl(row.data[col]), '_blank');
-      if (w) { w.opener = null; opened++; }
+    const urls = targets.map((r) => normalizeUrl(r.data[col]));
+    const { opened, blocked } = openUrlsInTabs(urls);
+    if (opened.length) store.bulk(opened.map((i) => targets[i].id), 'MARK_VISITED');
+    if (!blocked.length) {
+      toast(`Opened ${opened.length} link${opened.length === 1 ? '' : 's'}`);
+      m.close();
+      return;
     }
-    if (opened < targets.length) toast(`Only ${opened} of ${targets.length} tabs opened. Allow pop-ups for this site and try again.`, 'warn', 8000);
-    else toast(`Opened ${opened} link${opened === 1 ? '' : 's'}`);
-    if (opened) store.bulk(targets.slice(0, opened).map((r) => r.id), 'MARK_VISITED');
-    m.close();
+    showBlockedFallback(m, store, blocked.map((i) => ({ id: targets[i].id, url: urls[i] })), opened.length, targets.length);
+  });
+}
+
+/**
+ * Browsers allow one pop-up per click, so the rest were blocked. Instead of failing, keep the dialog open:
+ * list the remaining links (each normal click opens a tab and marks the lead visited) and offer a retry
+ * that opens them all at once after the user allows pop-ups for this site.
+ */
+function showBlockedFallback(m, store, pending, openedCount, total) {
+  const remaining = new Map(pending.map((p) => [String(p.id), p]));
+  const items = pending.map((p) => `<li data-key="${escapeHtml(String(p.id))}"><a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.url)}</a></li>`).join('');
+  m.body.innerHTML = `
+    <p><strong>${openedCount} of ${total}</strong> tabs opened. Your browser blocked the rest because it allows only one pop-up per click.</p>
+    <p class="muted small">To open them all at once, allow pop-ups for this site (click the blocked pop-up icon in the address bar), then press
+      <em>Open remaining</em>. Or click the links below; each one opens a tab and marks that lead visited.</p>
+    <ul class="blocked-links">${items}</ul>`;
+  const foot = m.el.querySelector('.dialog-foot');
+  foot.innerHTML = '<button class="btn" data-close>Done</button><button class="btn primary" id="bo-retry">Open remaining</button>';
+
+  /** Marks the given leads visited, greys their links out, and closes the dialog when nothing is left. */
+  const markDone = (keys) => {
+    const ids = keys.filter((k) => remaining.has(k)).map((k) => remaining.get(k).id);
+    if (!ids.length) return;
+    keys.forEach((k) => {
+      remaining.delete(k);
+      m.body.querySelector(`li[data-key="${CSS.escape(k)}"]`)?.classList.add('visited');
+    });
+    store.bulk(ids, 'MARK_VISITED');
+    if (!remaining.size) {
+      toast('All links opened');
+      m.close();
+    }
+  };
+
+  m.body.addEventListener('click', (e) => {
+    const li = e.target.closest('a') && e.target.closest('li[data-key]');
+    if (li) markDone([li.dataset.key]); // the browser opens the tab itself; we only record it
+  });
+
+  foot.querySelector('#bo-retry').addEventListener('click', () => {
+    const entries = [...remaining.entries()];
+    const { opened, blocked } = openUrlsInTabs(entries.map(([, p]) => p.url));
+    markDone(opened.map((i) => entries[i][0]));
+    if (blocked.length) toast('Still blocked. Allow pop-ups for this site, or click the links one by one.', 'warn', 8000);
   });
 }
